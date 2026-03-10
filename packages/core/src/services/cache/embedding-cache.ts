@@ -62,6 +62,11 @@ export class EmbeddingCache {
     try {
       this.db = new Database(this.dbPath);
 
+      // Improve lock tolerance for concurrent read/write workloads
+      this.db.exec("PRAGMA journal_mode = WAL");
+      this.db.exec("PRAGMA synchronous = NORMAL");
+      this.db.exec("PRAGMA busy_timeout = 5000");
+
       // Create cache table (OpenClaw pattern)
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS embedding_cache (

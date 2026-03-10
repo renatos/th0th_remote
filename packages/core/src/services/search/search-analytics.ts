@@ -67,6 +67,9 @@ export class SearchAnalytics {
     }
 
     this.db = new Database(finalPath);
+    this.db.exec("PRAGMA journal_mode = WAL");
+    this.db.exec("PRAGMA synchronous = NORMAL");
+    this.db.exec("PRAGMA busy_timeout = 5000");
     this.initializeDatabase();
 
     logger.info("SearchAnalytics initialized", { dbPath: finalPath });

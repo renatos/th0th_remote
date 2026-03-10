@@ -8,6 +8,12 @@
  * Local-First: Funciona 100% offline com Ollama + SQLite.
  */
 
+import { config as loadDotenv } from "dotenv";
+import path from "path";
+
+// ⚠️ FORCE LOAD ENV FROM ROOT BEFORE ANYTHING ELSE
+loadDotenv({ path: path.join(process.cwd(), "../../.env") });
+
 import "@th0th-ai/shared/config";
 
 import { Elysia } from "elysia";
@@ -25,6 +31,15 @@ import { errorHandler } from "./middleware/error.js";
 import { getHealthChecker } from "@th0th-ai/core";
 
 const PORT = process.env.TH0TH_API_PORT || 3333;
+
+console.log("=== TH0TH ENVIRONMENT DIAGNOSTICS ===");
+console.log(`OPENROUTER_API_KEY Configured: ${!!process.env.OPENROUTER_API_KEY}`);
+if (process.env.OPENROUTER_API_KEY) {
+  console.log(`OPENROUTER_API_KEY Starts With: ${process.env.OPENROUTER_API_KEY.substring(0, 10)}...`);
+}
+console.log(`OPENROUTER_EMBEDDING_MODEL: ${process.env.OPENROUTER_EMBEDDING_MODEL}`);
+console.log(`GROQ_API_KEY Configured: ${!!process.env.GROQ_API_KEY}`);
+console.log("======================================");
 
 const app = new Elysia({ adapter: node() })
   .use(cors())

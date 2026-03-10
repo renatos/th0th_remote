@@ -68,6 +68,9 @@ export class SearchCache {
     }
 
     this.l2Db = new Database(finalPath);
+    this.l2Db.exec("PRAGMA journal_mode = WAL");
+    this.l2Db.exec("PRAGMA synchronous = NORMAL");
+    this.l2Db.exec("PRAGMA busy_timeout = 5000");
     this.initializeDatabase();
 
     logger.info("SearchCache initialized", {

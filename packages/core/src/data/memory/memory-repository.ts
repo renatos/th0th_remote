@@ -93,6 +93,9 @@ export class MemoryRepository {
     }
 
     this.db = new Database(dbPath);
+    this.db.exec("PRAGMA journal_mode = WAL");
+    this.db.exec("PRAGMA synchronous = NORMAL");
+    this.db.exec("PRAGMA busy_timeout = 5000");
 
     // Check if table exists and needs migration BEFORE creating it
     let needsMigration = false;

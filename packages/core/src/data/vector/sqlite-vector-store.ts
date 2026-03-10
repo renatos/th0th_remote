@@ -49,6 +49,11 @@ export class SQLiteVectorStore implements IVectorStore {
 
       this.db = new Database(this.dbPath);
 
+      // Improve lock tolerance for concurrent read/write workloads
+      this.db.exec("PRAGMA journal_mode = WAL");
+      this.db.exec("PRAGMA synchronous = NORMAL");
+      this.db.exec("PRAGMA busy_timeout = 5000");
+
       // Create vector documents table with projectId namespace
       this.db.exec(`
         CREATE TABLE IF NOT EXISTS vector_documents (

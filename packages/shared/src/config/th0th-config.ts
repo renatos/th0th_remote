@@ -1,6 +1,6 @@
 export interface Th0thConfig {
   embedding: {
-    provider: "ollama" | "mistral" | "openai" | "google" | "cohere";
+    provider: "ollama" | "mistral" | "openai" | "google" | "cohere" | "groq" | "openrouter";
     model: string;
     baseURL?: string;
     apiKey?: string;
@@ -11,7 +11,7 @@ export interface Th0thConfig {
     strategy: "code_structure" | "conversation_summary" | "semantic_dedup" | "hierarchical";
     targetRatio: number;
     llm?: {
-      provider: "ollama" | "mistral" | "openai";
+      provider: "ollama" | "mistral" | "openai" | "groq";
       model: string;
       baseURL?: string;
       apiKey?: string;

@@ -48,7 +48,7 @@ export interface CreateProviderOptions {
    *
    * Default: 'auto'
    */
-  provider?: "auto" | "ollama" | "mistralText" | "mistralCode";
+  provider?: "auto" | "ollama" | "mistralText" | "mistralCode" | "groq";
 
   /**
    * Enable transparent caching using SHA-256 content hashing
@@ -157,6 +157,8 @@ export async function createEmbeddingProvider(
           "3. Pull model: ollama pull nomic-embed-text:latest\n" +
           "\n" +
           "Or configure a remote provider:\n" +
+          "- GROQ_API_KEY (Groq cloud embeddings)\n" +
+          "- OPENROUTER_API_KEY (OpenRouter for free embeddings)\n" +
           "- MISTRAL_API_KEY (Mistral AI text and code embeddings)",
       );
     }

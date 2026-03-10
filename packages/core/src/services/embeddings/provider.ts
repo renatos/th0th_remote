@@ -13,7 +13,7 @@
  */
 
 import { embed, embedMany } from "ai";
-import { openai } from "@ai-sdk/openai";
+import { openai, createOpenAI } from "@ai-sdk/openai";
 import { google } from "@ai-sdk/google";
 import { cohere } from "@ai-sdk/cohere";
 import { mistral } from "@ai-sdk/mistral";
@@ -137,7 +137,9 @@ export class AISDKEmbeddingProvider implements EmbeddingProvider {
     | "google"
     | "cohere"
     | "ollama"
-    | "mistral";
+    | "mistral"
+    | "groq"
+    | "openrouter";
   private readonly apiKey?: string;
   private readonly baseURL?: string;
   private readonly timeout: number;
@@ -172,6 +174,17 @@ export class AISDKEmbeddingProvider implements EmbeddingProvider {
   private getSDKProvider() {
     switch (this.providerType) {
       case "openai":
+      case "groq":
+      case "openrouter":
+        // Since we are using an OpenAI-compatible endpoint with custom URL and API key,
+        // we must instantiate a custom provider rather than relying on the global 'openai' export
+        // which looks for OPENAI_API_KEY.
+        if (this.apiKey || this.baseURL) {
+            return createOpenAI({
+              apiKey: this.apiKey,
+              baseURL: this.baseURL,
+            });
+        }
         return openai;
 
       case "google":
@@ -338,6 +351,50 @@ export class AISDKEmbeddingProvider implements EmbeddingProvider {
                 });
               }
 
+              // Custom direct REST API calls for OpenRouter and Groq (bypassing Vercel AI SDK strict model name checks)
+              if (this.providerType === "openrouter" || this.providerType === "groq") {
+                const inputText = this.sanitizeText(this.truncateText(text));
+                
+                if (!this.apiKey) {
+                   throw new Error(`${this.providerType} requires an apiKey`);
+                }
+                
+                // Construct standard OpenAI-compatible embeddings request
+                const response = await fetch(`${this.baseURL}/embeddings`, {
+                  method: "POST",
+                  headers: { 
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${this.apiKey}`,
+                    ...(this.providerType === "openrouter" ? {
+                        "HTTP-Referer": "https://github.com/th0th-ai",
+                        "X-Title": "th0th",
+                    }: {})
+                  },
+                  body: JSON.stringify({
+                    model: this.model,
+                    input: inputText,
+                  }),
+                });
+
+                if (!response.ok) {
+                  const errText = await response.text().catch(() => "No text");
+                  throw new Error(`${this.providerType} API error: ${response.status} ${response.statusText} - ${errText}`);
+                }
+
+                const data = await response.json() as any;
+                const embedding = data?.data?.[0]?.embedding;
+                
+                if (!embedding || !Array.isArray(embedding)) {
+                  throw new Error(`Invalid ${this.providerType} embedding response: missing array in data[0].embedding`);
+                }
+                
+                if (embedding.some((v: number) => isNaN(v) || !isFinite(v))) {
+                  throw new Error(`Invalid ${this.providerType} embedding response: contains NaN or Infinity values`);
+                }
+                
+                return embedding;
+              }
+
               // Other providers: Use AI SDK
               const provider = this.getSDKProvider();
               const options = this.getProviderOptions();
@@ -455,6 +512,83 @@ export class AISDKEmbeddingProvider implements EmbeddingProvider {
       } catch (error) {
         console.warn(
           `[${this.id}] Ollama batch endpoint unavailable, falling back to sequential embeds: ${(error as Error).message}`,
+        );
+        const embeddings: number[][] = [];
+        for (const text of texts) {
+          const embedding = await this.embedQuery(text);
+          embeddings.push(embedding);
+        }
+        return embeddings;
+      }
+    }
+
+    // OpenRouter and Groq: Custom direct REST API calls for batching
+    if (this.providerType === "openrouter" || this.providerType === "groq") {
+      try {
+        return await withTimeout(
+          () =>
+            withRetry(
+              async () => {
+                const inputTexts = texts.map((t) => this.sanitizeText(this.truncateText(t)));
+                
+                if (!this.apiKey) {
+                   throw new Error(`${this.providerType} requires an apiKey`);
+                }
+                
+                const response = await fetch(`${this.baseURL}/embeddings`, {
+                  method: "POST",
+                  headers: { 
+                    "Content-Type": "application/json",
+                    "Authorization": `Bearer ${this.apiKey}`,
+                    ...(this.providerType === "openrouter" ? {
+                        "HTTP-Referer": "https://github.com/th0th-ai",
+                        "X-Title": "th0th",
+                    }: {})
+                  },
+                  body: JSON.stringify({
+                    model: this.model,
+                    input: inputTexts, // OpenAI spec accepts arrays
+                  }),
+                });
+
+                if (!response.ok) {
+                  const errText = await response.text().catch(() => "No text");
+                  throw new Error(`${this.providerType} batch API error: ${response.status} ${response.statusText} - ${errText}`);
+                }
+
+                const data = await response.json() as any;
+                const dataArray = data?.data;
+                
+                if (!Array.isArray(dataArray) || dataArray.length !== texts.length) {
+                   throw new Error(`Invalid ${this.providerType} batch response (expected ${texts.length} embeddings)`);
+                }
+                
+                const output = dataArray
+                   .sort((a, b) => a.index - b.index)
+                   .map(item => item.embedding);
+
+                for (const emb of output) {
+                  if (!Array.isArray(emb)) {
+                    throw new Error("Invalid embedding in batch response");
+                  }
+                  if (emb.some((v) => isNaN(v) || !isFinite(v))) {
+                    throw new Error(
+                      "Invalid embedding response: contains NaN or Infinity values",
+                    );
+                  }
+                }
+
+                return output;
+              },
+              this.retryConfig,
+              `[${this.id}] embedBatch (${texts.length} texts)`,
+            ),
+          this.timeout,
+          `[${this.id}] embedBatch`,
+        );
+      } catch (error) {
+         console.warn(
+          `[${this.id}] batch endpoint failed, falling back to sequential embeds: ${(error as Error).message}`,
         );
         const embeddings: number[][] = [];
         for (const text of texts) {

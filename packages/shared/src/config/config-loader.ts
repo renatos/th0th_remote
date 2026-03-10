@@ -72,6 +72,22 @@ export function getConfigForEnv(): Record<string, string> {
   } else if (config.embedding.provider === "openai") {
     env.OPENAI_API_KEY = config.embedding.apiKey || "";
     env.OPENAI_EMBEDDING_MODEL = config.embedding.model;
+    if (config.embedding.dimensions) {
+      const isDefault768 = config.embedding.dimensions === 768;
+      const isOAIModel = config.embedding.model.includes('text-embedding-3');
+      env.OPENAI_EMBEDDING_DIMENSIONS = String(isDefault768 && isOAIModel ? 1536 : config.embedding.dimensions);
+    }
+  } else if (config.embedding.provider === "openrouter") {
+    env.OPENROUTER_API_KEY = config.embedding.apiKey || "";
+    env.OPENROUTER_EMBEDDING_MODEL = config.embedding.model;
+    if (config.embedding.dimensions) {
+      const isDefault768 = config.embedding.dimensions === 768;
+      const isOAIModel = config.embedding.model.includes('text-embedding-3');
+      env.OPENROUTER_EMBEDDING_DIMENSIONS = String(isDefault768 && isOAIModel ? 1536 : config.embedding.dimensions);
+    }
+  } else if (config.embedding.provider === "groq") {
+    env.GROQ_API_KEY = config.embedding.apiKey || "";
+    env.GROQ_EMBEDDING_MODEL = config.embedding.model;
   }
 
   env.LOG_LEVEL = config.logging.level;

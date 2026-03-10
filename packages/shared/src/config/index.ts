@@ -292,6 +292,24 @@ export {
   configExamples,
 } from "./th0th-config";
 
+import {
+  getConfigDir,
+  getConfigPath,
+  configExists,
+  loadConfig,
+  saveConfig,
+  initConfig,
+  getConfigForEnv,
+} from "./config-loader.js";
+
+// Auto-inject environment variables mapped from ~/.config/th0th/config.json
+const envVars = getConfigForEnv();
+for (const [key, value] of Object.entries(envVars)) {
+  if (!process.env[key]) {
+    process.env[key] = value;
+  }
+}
+
 export {
   getConfigDir,
   getConfigPath,
@@ -300,4 +318,4 @@ export {
   saveConfig,
   initConfig,
   getConfigForEnv,
-} from "./config-loader";
+};

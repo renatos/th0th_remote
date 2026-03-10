@@ -6,10 +6,10 @@
  */
 
 export interface EmbeddingProviderConfig {
-  provider: "openai" | "google" | "cohere" | "ollama" | "mistral";
+  provider: "openai" | "google" | "cohere" | "ollama" | "mistral" | "groq" | "openrouter";
   model: string;
   apiKey?: string;
-  baseURL?: string; // For Ollama local server
+  baseURL?: string; // For Ollama local server or custom OpenAI-compatible APIs
   dimensions?: number; // Auto-detect if not specified
   priority: number; // Lower = higher priority (1 = try first)
   timeout?: number; // milliseconds
@@ -20,9 +20,11 @@ export interface EmbeddingProviderConfig {
  * Provider configurations sorted by priority
  *
  * Priority order:
- * 1. Ollama (local, low latency) - ENABLED
- * 2. Mistral Text (general purpose, good quality) - ENABLED
- * 3. Mistral Code (specialized for code) - ENABLED
+ * 1. OpenRouter (Cloud, free/cheap embeddings) - ENABLED
+ * 2. Groq (Remote LLM, fast) - ENABLED
+ * 3. Ollama (local, low latency) - ENABLED
+ * 4. Mistral Text (general purpose, good quality) - ENABLED
+ * 5. Mistral Code (specialized for code) - ENABLED
  * 
  * DISABLED (no API keys configured):
  * - OpenAI (no API key)
@@ -32,6 +34,28 @@ export interface EmbeddingProviderConfig {
 export const embeddingProviders: Record<string, EmbeddingProviderConfig> = {
   // === ENABLED PROVIDERS ===
   
+  openrouter: {
+    provider: "openai", // OpenRouter uses OpenAI-compatible API
+    model: process.env.OPENROUTER_EMBEDDING_MODEL || "nomic-ai/nomic-embed-text-v1.5",
+    apiKey: process.env.OPENROUTER_API_KEY,
+    baseURL: "https://openrouter.ai/api/v1",
+    dimensions: process.env.OPENROUTER_EMBEDDING_DIMENSIONS ? Number(process.env.OPENROUTER_EMBEDDING_DIMENSIONS) : 1536, // text-embedding-3-small is 1536
+    priority: 0, // Highest priority for cloud fallback
+    timeout: 60000,
+    maxRetries: 3,
+  },
+  
+  groq: {
+    provider: "groq",
+    model: process.env.GROQ_EMBEDDING_MODEL || "llama-3.3-70b-versatile",
+    apiKey: process.env.GROQ_API_KEY,
+    baseURL: "https://api.groq.com/openai/v1",
+    dimensions: 1024,
+    priority: 10, // Lower priority for embeddings as Groq doesn't support them well yet
+    timeout: 60000,
+    maxRetries: 3,
+  },
+
   ollama: {
     provider: "ollama",
     model: process.env.OLLAMA_EMBEDDING_MODEL || "bge-m3",
@@ -129,7 +153,7 @@ export function hasApiKey(providerName: string): boolean {
     return !!config.apiKey;
   }
 
-  // All other providers need API keys
+  // All other providers (including Groq and OpenRouter) need API keys
   return !!config.apiKey;
 }
 
